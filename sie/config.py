@@ -52,15 +52,21 @@ def load_config(path: str | Path | None = None) -> dict[str, Any]:
     if not config_path.exists():
         return cfg
     with config_path.open(encoding="utf-8") as handle:
-        raw = yaml.safe_load(handle) or {}
+        raw = yaml.safe_load(handle)
+    if raw is None:  # An empty YAML document retains the existing default behavior.
+        return cfg
     if not isinstance(raw, dict):
-        raise ValueError(f"Configuration must be a YAML mapping: {config_path}")
+        raise ValueError("Configuration must be a YAML mapping")
     for key, value in raw.items():
+        if not isinstance(key, str) or not key.strip():
+            raise ValueError("Configuration section names must be nonempty strings")
         if key == "tickers":
             if not isinstance(value, dict):
                 raise ValueError("'tickers' must be a mapping of ticker to options")
             cfg[key] = value
-        elif isinstance(value, dict) and isinstance(cfg.get(key), dict):
+        elif isinstance(cfg.get(key), dict):
+            if not isinstance(value, dict):
+                raise ValueError(f"Configuration section '{key}' must be a mapping")
             cfg[key].update(value)
         else:
             cfg[key] = value
